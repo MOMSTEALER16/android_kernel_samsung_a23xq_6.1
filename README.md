@@ -1,4 +1,4 @@
-#Linux 6.1.145 for Samsung Galaxy A23 5G (`a23xq` / `SM6375`)
+# Linux 6.1.145 for Samsung Galaxy A23 5G (`a23xq` / `SM6375`)
 
 Linux **6.1.145** kernel and out-of-tree Qualcomm/Motorola/Samsung module source tree ported for **Samsung Galaxy A23 5G (`SM-A236E` / `a23xq`, Qualcomm SM6375)**.
 
