@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0
+source "drivers/battery/charger/s2mu106_charger/Kconfig"
+source "drivers/battery/charger/sm5714_charger/Kconfig"
+source "drivers/battery/charger/hl7132_charger/Kconfig"

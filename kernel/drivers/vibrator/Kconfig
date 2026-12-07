@@ -1,0 +1,2 @@
+source "drivers/vibrator/common/Kconfig"
+source "drivers/vibrator/dc/Kconfig"

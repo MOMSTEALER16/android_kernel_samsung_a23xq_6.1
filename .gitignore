@@ -1,0 +1,43 @@
+# Build outputs
+out/
+prebuilt/
+.tmp_versions/
+__pycache__/
+*.venv/
+
+# Compiled objects, modules, archives, and Kbuild metadata
+*.o
+*.ko
+*.ko.*
+*.mod
+*.mod.c
+*.mod.o
+*.cmd
+.*.cmd
+.*.d
+*.a
+*.symvers
+*.order
+Module.symvers
+modules.order
+modules.builtin*
+*.dtb
+*.dtbo
+*.dtbo.img
+*.img
+*.tmp*
+
+# Kconfig & generated files
+.config
+.config.old
+include/config/
+include/generated/
+arch/*/include/generated/
+
+# Editor / OS junk
+*.orig
+*.rej
+*.swp
+*~
+.DS_Store
+Thumbs.db

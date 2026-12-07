@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+# Localized KCONFIG settings
+CONFIG_SPECTRA_ISP := y
+CONFIG_SPECTRA_OPE := y
+CONFIG_SPECTRA_TFE := y
+CONFIG_SPECTRA_SENSOR := y
+
+# Flags to pass into C preprocessor
+ccflags-y += -DCONFIG_SPECTRA_ISP=1
+ccflags-y += -DCONFIG_SPECTRA_TFE=1
+ccflags-y += -DCONFIG_SPECTRA_OPE=1
+ccflags-y += -DCONFIG_SPECTRA_SENSOR=1
+
+# Samsung A23XQ camera & OIS configuration
+ccflags-y += -DCONFIG_SEC_A23XQ_PROJECT=1
+ccflags-y += -DCONFIG_MACH_A23XQ_EUR_OPEN=1
+ccflags-y += -DCONFIG_SAMSUNG_OIS_MCU_STM32=1
+ccflags-y += -DCONFIG_SAMSUNG_OIS_Z_AXIS_CAL=1
+ccflags-y += -DCONFIG_SEC_CAM_OIS_ALGO=1
+ccflags-y += -DCONFIG_CAMERA_SYSFS_V2=1
+ccflags-y += -DCONFIG_SAMSUNG_REAR_QUAD=1
+ccflags-y += -DCONFIG_SAMSUNG_REAR_TRIPLE=1
+ccflags-y += -DCONFIG_SAMSUNG_REAR_DUAL=1
+ccflags-y += -DCONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD=1
+ccflags-y += -DCONFIG_SAMSUNG_SUPPORT_MULTI_MODULE=1
+ccflags-y += -DCONFIG_SAMSUNG_CAMERA_OTP=1
+ccflags-y += -DCONFIG_SAMSUNG_CAMERA_OTP_FRONT=1
+ccflags-y += -DCONFIG_SAMSUNG_CAMERA_OTP_UW=1
+ccflags-y += -DCONFIG_GC5035_SENSOR=1
+ccflags-y += -DCONFIG_GC02M1_SENSOR=1
+ccflags-y += -DCONFIG_GC08A3_SENSOR=1
+ccflags-y += -DCONFIG_SAMSUNG_CAMERA_MULTI_CAL=1
+
+# External Dependencies
+ifeq ($(CONFIG_QCOM_VA_MINIDUMP), y)
+KBUILD_CPPFLAGS += -DCONFIG_QCOM_VA_MINIDUMP=1
+endif

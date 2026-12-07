@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0
+source "drivers/battery/fuelgauge/s2mu106_fuelgauge/Kconfig"
+source "drivers/battery/fuelgauge/sm5714_fuelgauge/Kconfig"

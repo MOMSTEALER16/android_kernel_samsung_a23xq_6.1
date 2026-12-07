@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0
+source "drivers/muic/common/Kconfig"
+source "drivers/muic/slsi/Kconfig"
+source "drivers/muic/sm/Kconfig"

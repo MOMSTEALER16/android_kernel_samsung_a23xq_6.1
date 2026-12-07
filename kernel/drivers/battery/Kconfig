@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0
+source "drivers/battery/core/Kconfig"
+source "drivers/battery/common/Kconfig"
+source "drivers/battery/charger/Kconfig"
+source "drivers/battery/fuelgauge/Kconfig"
