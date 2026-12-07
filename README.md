@@ -20,7 +20,6 @@ Linux **6.1.145** kernel and out-of-tree Qualcomm/Motorola/Samsung module source
 - **Hardware Video Decode/Encode:** Qualcomm Venus video driver (`mmi-w1uos/video/`)
 - **Audio:** Media playback, Speaker protection (`TAS256x`), Voice calls, Ringtones & Notifications (`techpack/audio/`)
 - **Connectivity:** 5G / VoNR (`dataipa/`, `datarmnet/`, `datarmnet-ext/`), Wi-Fi (`wlan/`), Bluetooth (`bt/`), NFC (`sec_nfc`)
-- **Charging & Power:** `65W PD` & Samsung `AFC` fast charging (`S2MU106`, `SM5714`, `HL7132` direct charger)
 - **Biometrics & Sensors:** Fingerprint (`FPC1020`, `Goodix`, `GW3x`), `isg6320` SAR/motion, Samsung vibrator & flash LED
   
 
