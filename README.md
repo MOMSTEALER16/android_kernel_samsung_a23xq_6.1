@@ -22,7 +22,7 @@ Linux **6.1.145** kernel and out-of-tree Qualcomm/Motorola/Samsung module source
 - **Connectivity:** 5G / VoNR (`dataipa/`, `datarmnet/`, `datarmnet-ext/`), Wi-Fi (`wlan/`), Bluetooth (`bt/`), NFC (`sec_nfc`)
 - **Charging & Power:** `65W PD` & Samsung `AFC` fast charging (`S2MU106`, `SM5714`, `HL7132` direct charger)
 - **Biometrics & Sensors:** Fingerprint (`FPC1020`, `Goodix`, `GW3x`), `isg6320` SAR/motion, Samsung vibrator & flash LED
-- **Memory & Responsiveness:** `5.60 GB` usable RAM + `3 GB zstd` ZRAM (`vm.swappiness=100`), unthrottled `0-7` cpuset (`Cortex-A78` big cores enabled for `top-app`/`foreground`)
+  
 
 ## Repository Structure
 
