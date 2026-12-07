@@ -6,7 +6,7 @@ Linux **6.1.145** kernel and out-of-tree Qualcomm/Motorola/Samsung module source
 
 - **Target OS:** One UI 6.1 (Android 14)
 - **Kernel Version:** `6.1.145-android14-0-a23xq`
-- **Security:** **SELinux `Enforcing`** (`androidboot.selinux=enforcing`)
+- **Security:** **SELinux `Enforcing`** 
 - **Root Status:** **Pure Unrooted** (uses stock unrooted ramdisk; **KernelSU** & **Magisk** compatible)
 
 ## Working Hardware & Features
