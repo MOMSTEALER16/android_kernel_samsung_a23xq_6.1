@@ -73,21 +73,3 @@ make -C kernel O=../out/kernel M=../graphics KGSL_PATH="$(pwd)/graphics" KERNEL_
 make -C kernel O=../out/kernel M=../display DISPLAY_ROOT="$(pwd)/display" KERNEL_SRC="$(pwd)/kernel" CONFIG_DRM_MSM=m modules
 ```
 
-## Flashing Instructions (TWRP / Fastboot)
-
-A complete release package consists of four partition images:
-- `boot.img` — Linux `6.1.145` `Image` + base DTB (`blair-samsung-a23xq-base.dtb`) + stock unrooted ramdisk
-- `dtbo.img` — Universal `a23xq` (`r00`–`r10`) Device Tree Overlays (LXS, TD4375 BOE/Tianma, Novatek panels)
-- `vendor_boot.img` — First-stage kernel modules ramdisk & vendor boot header
-- `vendor.img` — F2FS read-only vendor partition with matching `6.1` `.ko` modules, updated SELinux CIL rules, ZRAM/cpuset tuning, and audio routing
-
-### Steps in TWRP
-1. Boot into **TWRP** on your `a23xq`.
-2. Back up your current `Boot`, `DTBO`, `Vendor Boot`, and `Vendor` partitions before flashing.
-3. Flash the release images to their matching partitions (**Install -> Install Image**):
-   - `boot.img` -> **Boot**
-   - `dtbo.img` -> **DTBO**
-   - `vendor_boot.img` -> **Vendor Boot**
-   - `vendor.img` -> **Vendor** (or flash via the TWRP zip installer if provided)
-4. Verify `sha256sum` matches the release checksums if transferring over MTP/ADB.
-5. Reboot to **System**. (First boot compiles SELinux policy on-device and updates APEX certificate metadata automatically.)
