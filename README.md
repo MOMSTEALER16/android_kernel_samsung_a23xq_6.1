@@ -72,4 +72,6 @@ make -C kernel O=../out/kernel -j"$(nproc)" LOCALVERSION= \
 make -C kernel O=../out/kernel M=../graphics KGSL_PATH="$(pwd)/graphics" KERNEL_SRC="$(pwd)/kernel" CONFIG_QCOM_KGSL=m modules
 make -C kernel O=../out/kernel M=../display DISPLAY_ROOT="$(pwd)/display" KERNEL_SRC="$(pwd)/kernel" CONFIG_DRM_MSM=m modules
 ```
-
+## Supported Devices & Compatibility
+- **Tested & Verified On:** Samsung Galaxy A23 5G (`SM-A236E`, `INS` firmware — One UI 6.1 / Android 14)
+- **Compatible Hardware Variants:** Other unlockable `a23xq` (`SM6375`) models (`SM-A236B`, `SM-A236M`) share the same kernel and board revisions (`r00`–`r10`), though `vendor.img` is built from `SM-A236E (INS)` stock vendor. *(Locked-bootloader US `SM-A236U/U1/V` models are not supported.)*
