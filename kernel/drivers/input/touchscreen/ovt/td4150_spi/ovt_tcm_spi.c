@@ -42,7 +42,13 @@ static unsigned char *buf;
 
 static unsigned int buf_size;
 
+static unsigned char *rx_buf;
+
+static unsigned int rx_buf_size;
+
 static struct spi_transfer *xfer;
+
+static unsigned int xfer_count;
 
 static struct ovt_tcm_bus_io bus_io;
 
@@ -417,9 +423,8 @@ static int parse_dt(struct device *dev, struct ovt_tcm_board_data *bdata)
 #endif
 
 static int ovt_tcm_spi_alloc_mem(struct ovt_tcm_hcd *tcm_hcd,
-		unsigned int count, unsigned int size)
+		unsigned int count, unsigned int tx_size, unsigned int rx_size)
 {
-	static unsigned int xfer_count;
 	struct spi_device *spi = to_spi_device(tcm_hcd->pdev->dev.parent);
 
 	if (count > xfer_count) {
@@ -435,26 +440,77 @@ static int ovt_tcm_spi_alloc_mem(struct ovt_tcm_hcd *tcm_hcd,
 		memset(xfer, 0, count * sizeof(*xfer));
 	}
 
-	if (size > buf_size) {
-		if (buf_size)
-			kfree(buf);
-		buf = kmalloc(size, GFP_KERNEL);
+	if (tx_size > buf_size) {
+		kfree(buf);
+		buf = kmalloc(tx_size, GFP_KERNEL);
 		if (!buf) {
 			input_err(true, &spi->dev, "Failed to allocate memory for buf\n");
 			buf_size = 0;
 			return -ENOMEM;
 		}
-		buf_size = size;
+		buf_size = tx_size;
+	}
+
+	if (rx_size > rx_buf_size) {
+		kfree(rx_buf);
+		rx_buf = kmalloc(rx_size, GFP_KERNEL);
+		if (!rx_buf) {
+			input_err(true, &spi->dev, "Failed to allocate memory for rx_buf\n");
+			rx_buf_size = 0;
+			return -ENOMEM;
+		}
+		rx_buf_size = rx_size;
 	}
 
 	return 0;
+}
+
+static inline void ovt_tcm_spi_set_delay_us(struct spi_transfer *t, unsigned int usecs)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+	t->delay.value = (u16)min_t(unsigned int, usecs, U16_MAX);
+	t->delay.unit = SPI_DELAY_UNIT_USECS;
+#else
+	t->delay_usecs = usecs;
+#endif
+}
+
+static int ovt_tcm_spi_sync_read(struct spi_device *spi, struct spi_message *msg,
+		unsigned char *data, unsigned int rx_offset, unsigned int length)
+{
+	int retval;
+
+	retval = spi_sync(spi, msg);
+	if (retval != 0) {
+		input_err(true, &spi->dev,
+				"Failed to complete SPI transfer, error = %d\n", retval);
+		return retval;
+	}
+
+	if (!length)
+		return 0;
+
+	if (rx_offset > rx_buf_size) {
+		input_err(true, &spi->dev, "Invalid rx_offset %u > %u\n",
+				rx_offset, rx_buf_size);
+		return -EINVAL;
+	}
+
+	/* Bounce from kmalloc'd rx_buf so caller stack/vmalloc buffers stay DMA-safe. */
+	retval = secure_memcpy(data, length, rx_buf + rx_offset,
+			rx_buf_size - rx_offset, length);
+	if (retval < 0) {
+		input_err(true, &spi->dev, "Failed to copy read data\n");
+		return retval;
+	}
+
+	return length;
 }
 
 static int ovt_tcm_spi_rmi_read(struct ovt_tcm_hcd *tcm_hcd,
 		unsigned short addr, unsigned char *data, unsigned int length)
 {
 	int retval;
-	unsigned int idx;
 	unsigned int mode;
 	unsigned int byte_count;
 	struct spi_message *msg;
@@ -492,10 +548,12 @@ static int ovt_tcm_spi_rmi_read(struct ovt_tcm_hcd *tcm_hcd,
 
 	byte_count = length + 2;
 
-	if (bdata->ubl_byte_delay_us == 0)
-		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, 2, byte_count);
-	else
-		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, byte_count, 3);
+	/*
+	 * Use a single full-duplex spi_transfer per spi_sync(): spi_msm_geni
+	 * in GENI_GPI_DMA mode resets mas->num_xfers=0 on each transfer_one()
+	 * and skips waiting on non-last transfers, corrupting multi-xfer msgs.
+	 */
+	retval = ovt_tcm_spi_alloc_mem(tcm_hcd, 1, byte_count, byte_count);
 	if (retval < 0) {
 		input_err(true, &spi->dev, "Failed to allocate memory\n");
 		goto exit;
@@ -503,41 +561,17 @@ static int ovt_tcm_spi_rmi_read(struct ovt_tcm_hcd *tcm_hcd,
 
 	buf[0] = (unsigned char)(addr >> 8) | 0x80;
 	buf[1] = (unsigned char)addr;
-
-	if (bdata->ubl_byte_delay_us == 0) {
-		xfer[0].len = 2;
-		xfer[0].tx_buf = buf;
-		xfer[0].speed_hz = bdata->ubl_max_freq;
-		spi_message_add_tail(&xfer[0], msg);
+	if (length)
 		memset(&buf[2], 0xff, length);
-		xfer[1].len = length;
-		xfer[1].tx_buf = &buf[2];
-		xfer[1].rx_buf = data;
-#if !(LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-		if (bdata->block_delay_us)
-			xfer[1].delay_usecs = bdata->block_delay_us;
-#endif
-		xfer[1].speed_hz = bdata->ubl_max_freq;
-		spi_message_add_tail(&xfer[1], msg);
-	} else {
-		buf[2] = 0xff;
-		for (idx = 0; idx < byte_count; idx++) {
-			xfer[idx].len = 1;
-			if (idx < 2) {
-				xfer[idx].tx_buf = &buf[idx];
-			} else {
-				xfer[idx].tx_buf = &buf[2];
-				xfer[idx].rx_buf = &data[idx - 2];
-			}
-#if !(LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-			xfer[idx].delay_usecs = bdata->ubl_byte_delay_us;
-			if (bdata->block_delay_us && (idx == byte_count - 1))
-				xfer[idx].delay_usecs = bdata->block_delay_us;
-#endif
-			xfer[idx].speed_hz = bdata->ubl_max_freq;
-			spi_message_add_tail(&xfer[idx], msg);
-		}
-	}
+
+	xfer[0].len = byte_count;
+	xfer[0].tx_buf = buf;
+	xfer[0].rx_buf = rx_buf;
+	if (bdata->block_delay_us)
+		ovt_tcm_spi_set_delay_us(&xfer[0], bdata->block_delay_us);
+	if (bdata->ubl_max_freq)
+		xfer[0].speed_hz = bdata->ubl_max_freq;
+	spi_message_add_tail(&xfer[0], msg);
 
 	mode = spi->mode;
 	spi->mode = SPI_MODE_3;
@@ -545,13 +579,7 @@ static int ovt_tcm_spi_rmi_read(struct ovt_tcm_hcd *tcm_hcd,
 	if (bdata->support_cs_gpio_control && bdata->cs_gpio >= 0)
 		gpio_set_value(bdata->cs_gpio, 0);
 
-	retval = spi_sync(spi, msg);
-	if (retval == 0) {
-		retval = length;
-	} else {
-		input_err(true, &spi->dev,
-				"Failed to complete SPI transfer, error = %d\n", retval);
-	}
+	retval = ovt_tcm_spi_sync_read(spi, msg, data, 2, length);
 
 	if (bdata->support_cs_gpio_control && bdata->cs_gpio >= 0)
 		gpio_set_value(bdata->cs_gpio, 1);
@@ -606,7 +634,7 @@ static int ovt_tcm_spi_rmi_write(struct ovt_tcm_hcd *tcm_hcd,
 
 	byte_count = length + 2;
 
-	retval = ovt_tcm_spi_alloc_mem(tcm_hcd, 1, byte_count);
+	retval = ovt_tcm_spi_alloc_mem(tcm_hcd, 1, byte_count, 0);
 	if (retval < 0) {
 		input_err(true, &spi->dev, "Failed to allocate memory\n");
 		goto exit;
@@ -614,18 +642,18 @@ static int ovt_tcm_spi_rmi_write(struct ovt_tcm_hcd *tcm_hcd,
 
 	buf[0] = (unsigned char)(addr >> 8) & ~0x80;
 	buf[1] = (unsigned char)addr;
-	retval = secure_memcpy(&buf[2], buf_size - 2, data, length, length);
-	if (retval < 0) {
-		input_err(true, &spi->dev, "Failed to copy write data\n");
-		goto exit;
+	if (length) {
+		retval = secure_memcpy(&buf[2], buf_size - 2, data, length, length);
+		if (retval < 0) {
+			input_err(true, &spi->dev, "Failed to copy write data\n");
+			goto exit;
+		}
 	}
 
 	xfer[0].len = byte_count;
 	xfer[0].tx_buf = buf;
-#if !(LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 	if (bdata->block_delay_us)
-		xfer[0].delay_usecs = bdata->block_delay_us;
-#endif
+		ovt_tcm_spi_set_delay_us(&xfer[0], bdata->block_delay_us);
 	spi_message_add_tail(&xfer[0], msg);
 
 	mode = spi->mode;
@@ -693,35 +721,33 @@ static int ovt_tcm_spi_read(struct ovt_tcm_hcd *tcm_hcd, unsigned char *data,
 	spi_message_init(msg);
 
 	if (bdata->byte_delay_us == 0)
-		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, 1, length);
+		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, 1, length, length);
 	else
-		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, length, 1);
+		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, length, 1, length);
 	if (retval < 0) {
 		input_err(true, tcm_hcd->pdev->dev.parent, "Failed to allocate memory\n");
 		goto exit;
 	}
 
 	if (bdata->byte_delay_us == 0) {
-		memset(buf, 0xff, length);
-		xfer[0].len = length;
-		xfer[0].tx_buf = buf;
-		xfer[0].rx_buf = data;
-#if !(LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-		if (bdata->block_delay_us)
-			xfer[0].delay_usecs = bdata->block_delay_us;
-#endif
-		spi_message_add_tail(&xfer[0], msg);
+		if (length) {
+			memset(buf, 0xff, length);
+			xfer[0].len = length;
+			xfer[0].tx_buf = buf;
+			xfer[0].rx_buf = rx_buf;
+			if (bdata->block_delay_us)
+				ovt_tcm_spi_set_delay_us(&xfer[0], bdata->block_delay_us);
+			spi_message_add_tail(&xfer[0], msg);
+		}
 	} else {
 		buf[0] = 0xff;
 		for (idx = 0; idx < length; idx++) {
 			xfer[idx].len = 1;
 			xfer[idx].tx_buf = buf;
-			xfer[idx].rx_buf = &data[idx];
-#if !(LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-			xfer[idx].delay_usecs = bdata->byte_delay_us;
-			if (bdata->block_delay_us && (idx == length - 1))
-				xfer[idx].delay_usecs = bdata->block_delay_us;
-#endif
+			xfer[idx].rx_buf = &rx_buf[idx];
+			ovt_tcm_spi_set_delay_us(&xfer[idx],
+					(bdata->block_delay_us && (idx == length - 1)) ?
+					bdata->block_delay_us : bdata->byte_delay_us);
 			spi_message_add_tail(&xfer[idx], msg);
 		}
 	}
@@ -729,13 +755,7 @@ static int ovt_tcm_spi_read(struct ovt_tcm_hcd *tcm_hcd, unsigned char *data,
 	if (bdata->support_cs_gpio_control && bdata->cs_gpio >= 0)
 		gpio_set_value(bdata->cs_gpio, 0);
 
-	retval = spi_sync(spi, msg);
-	if (retval == 0) {
-		retval = length;
-	} else {
-		input_err(true, &spi->dev,
-				"Failed to complete SPI transfer, error = %d\n", retval);
-	}
+	retval = ovt_tcm_spi_sync_read(spi, msg, data, 0, length);
 
 	if (bdata->support_cs_gpio_control && bdata->cs_gpio >= 0)
 		gpio_set_value(bdata->cs_gpio, 1);
@@ -785,31 +805,37 @@ static int ovt_tcm_spi_write(struct ovt_tcm_hcd *tcm_hcd, unsigned char *data,
 	spi_message_init(msg);
 
 	if (bdata->byte_delay_us == 0)
-		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, 1, 0);
+		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, 1, length, 0);
 	else
-		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, length, 0);
+		retval = ovt_tcm_spi_alloc_mem(tcm_hcd, length, length, 0);
 	if (retval < 0) {
 		input_err(true, &spi->dev, "Failed to allocate memory\n");
 		goto exit;
 	}
 
+	if (length) {
+		retval = secure_memcpy(buf, buf_size, data, length, length);
+		if (retval < 0) {
+			input_err(true, &spi->dev, "Failed to copy write data\n");
+			goto exit;
+		}
+	}
+
 	if (bdata->byte_delay_us == 0) {
-		xfer[0].len = length;
-		xfer[0].tx_buf = data;
-#if !(LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-		if (bdata->block_delay_us)
-			xfer[0].delay_usecs = bdata->block_delay_us;
-#endif
-		spi_message_add_tail(&xfer[0], msg);
+		if (length) {
+			xfer[0].len = length;
+			xfer[0].tx_buf = buf;
+			if (bdata->block_delay_us)
+				ovt_tcm_spi_set_delay_us(&xfer[0], bdata->block_delay_us);
+			spi_message_add_tail(&xfer[0], msg);
+		}
 	} else {
 		for (idx = 0; idx < length; idx++) {
 			xfer[idx].len = 1;
-			xfer[idx].tx_buf = &data[idx];
-#if !(LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-			xfer[idx].delay_usecs = bdata->byte_delay_us;
-			if (bdata->block_delay_us && (idx == length - 1))
-				xfer[idx].delay_usecs = bdata->block_delay_us;
-#endif
+			xfer[idx].tx_buf = &buf[idx];
+			ovt_tcm_spi_set_delay_us(&xfer[idx],
+					(bdata->block_delay_us && (idx == length - 1)) ?
+					bdata->block_delay_us : bdata->byte_delay_us);
 			spi_message_add_tail(&xfer[idx], msg);
 		}
 	}
@@ -965,8 +991,16 @@ EXPORT_SYMBOL(ovt_tcm_bus_init);
 void ovt_tcm_bus_exit(void)
 {
 	kfree(buf);
+	buf = NULL;
+	buf_size = 0;
+
+	kfree(rx_buf);
+	rx_buf = NULL;
+	rx_buf_size = 0;
 
 	kfree(xfer);
+	xfer = NULL;
+	xfer_count = 0;
 
 	spi_unregister_driver(&ovt_tcm_spi_driver);
 
