@@ -16,11 +16,9 @@ Linux **6.1.145** kernel and out-of-tree Qualcomm/Motorola/Samsung module source
   - **TD4375 BOE & Tianma (`ovt_tcm`):** Unsupported / untested due to lack of a hardware tester.
 
 ### How to Check Your Display / Touchscreen Panel Before Flashing
-You can check which panel your `SM-A236x` uses using **ADB** or a **Terminal app** (or in **TWRP**):
+You can check which panel your `SM-A236x` uses using **ADB** :
 
 adb shell getprop ro.boot.lcdtype
-# or check sysfs / kernel cmdline:
-adb shell cat /sys/class/lcd/panel/lcd_type
 
 
 ## Working Hardware & Features
