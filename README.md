@@ -48,7 +48,7 @@ adb shell getprop ro.boot.lcdtype
    - Select **`boot.img`** → choose **`Boot`** → swipe to flash.
    - Select **`dtbo.img`** → choose **`DTBO`** → swipe to flash.
    - Select **`vendor_boot.img`** → choose **`Vendor Boot`** → swipe to flash.
-   - Select **`vendor.img`** → choose **`Vendor`** (inside Super) → swipe to flash.
+   - Select **`vendor.img`** → choose **`Vendor`** → swipe to flash.
 4. **Reboot:** Tap **Reboot** → **System**. *(Note: The very first boot after flashing a new `vendor.img` may perform a single automatic userspace restart while SELinux policies and APEX modules synchronize—do not interrupt it.)*
 
   
