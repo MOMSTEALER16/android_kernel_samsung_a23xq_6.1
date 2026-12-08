@@ -7,22 +7,54 @@ Linux **6.1.145** kernel and out-of-tree Qualcomm/Motorola/Samsung module source
 - **Target OS:** One UI 6.1 (Android 14)
 - **Kernel Version:** `6.1.145-android14-0-a23xq`
 - **Security:** **SELinux `Enforcing`** 
-- **Root Status:** **Pure Unrooted**
+- **Root Status:** **Unrooted**
+
+## Supported Touchscreen
+- **Display & Touchscreen Support (`r00` – `r10` board revisions):**
+  - **LXS (`lxs_ts_spi`):** Verified and working.
+  - **Novatek NT36672C  (`nvt_ts_spi`):** Unsupported / Untested due to lack of a hardware tester.
+  - **TD4375 BOE & Tianma (`ovt_tcm`):** Unsupported / untested due to lack of a hardware tester.
+
+### How to Check Your Display / Touchscreen Panel Before Flashing
+You can check which panel your `SM-A236x` uses using **ADB** or a **Terminal app** (or in **TWRP**):
+
+```bash
+adb shell getprop ro.boot.lcdtype
+# or check sysfs / kernel cmdline:
+adb shell cat /sys/class/lcd/panel/lcd_type
+
 
 ## Working Hardware & Features
-
-- **Universal Display & Touchscreen Support (`r00`–`r10` board revisions):**
-  - **LXS** (`A23XQ_SW89112_TCFJ6606` / `lxs_ts_spi`)
-  - **TD4375 BOE & Tianma** (`A23XQ_TD4375_BS066FBM` & `A23XQ_TD4375_TL066FVMC03` / `ovt_tcm`)
-  - **Novatek NT36672C** (`A23XQ_NT36672C_PM6585JB3` / `nvt_ts_spi`)
 - **120Hz Display & GPU:** Qualcomm MSM DRM display driver (`display/`) & Adreno KGSL (`graphics/`) with tuned GPU idle timer
 - **Camera:** 50MP Quad Rear Camera + Front Camera + Video recording (`mmi-w1uos/camera/`, `cci_intf`, `msm-mmrm`)
 - **Hardware Video Decode/Encode:** Qualcomm Venus video driver (`mmi-w1uos/video/`)
 - **Audio:** Media playback, Speaker protection (`TAS256x`), Voice calls, Ringtones & Notifications (`techpack/audio/`)
 - **Connectivity:** 5G / VoNR (`dataipa/`, `datarmnet/`, `datarmnet-ext/`), Wi-Fi (`wlan/`), Bluetooth (`bt/`), NFC (`sec_nfc`)
 - **Biometrics & Sensors:** Fingerprint (`FPC1020`, `Goodix`, `GW3x`), `isg6320` SAR/motion, Samsung vibrator & flash LED
-  
 
+## Flashing Guide (via TWRP)
+
+### Prerequisites
+- Unlocked bootloader on **Samsung Galaxy A23 5G (`a23xq` / `SM-A236E`)** running **One UI 6.1 (Android 14)**.
+- **TWRP Recovery** installed (with dynamic/super partition support).
+- **Backup** your existing `boot`, `dtbo`, `vendor_boot`, and `vendor` partitions in TWRP before flashing.
+
+### Step-by-Step Instructions
+1. **Download & Extract:** Download the release archive and extract the 4 partition image files onto your phone's internal storage or SD card:
+   - `boot.img`
+   - `dtbo.img`
+   - `vendor_boot.img`
+   - `vendor.img`
+2. **Boot into TWRP:** Power off the phone, plug in a USB cable, and hold **Volume Up + Power** until TWRP loads.
+3. **Flash Each Image to Its Matching Partition:**
+   - Tap **Install** → **Install Image** (bottom-right button).
+   - Select **`boot.img`** → choose **`Boot`** → swipe to flash.
+   - Select **`dtbo.img`** → choose **`DTBO`** → swipe to flash.
+   - Select **`vendor_boot.img`** → choose **`Vendor Boot`** → swipe to flash.
+   - Select **`vendor.img`** → choose **`Vendor`** (inside Super) → swipe to flash.
+4. **Reboot:** Tap **Reboot** → **System**. *(Note: The very first boot after flashing a new `vendor.img` may perform a single automatic userspace restart while SELinux policies and APEX modules synchronize—do not interrupt it.)*
+
+  
 ## Repository Structure
 
 ```text
@@ -71,6 +103,3 @@ make -C kernel O=../out/kernel -j"$(nproc)" LOCALVERSION= \
 make -C kernel O=../out/kernel M=../graphics KGSL_PATH="$(pwd)/graphics" KERNEL_SRC="$(pwd)/kernel" CONFIG_QCOM_KGSL=m modules
 make -C kernel O=../out/kernel M=../display DISPLAY_ROOT="$(pwd)/display" KERNEL_SRC="$(pwd)/kernel" CONFIG_DRM_MSM=m modules
 ```
-## Supported Devices & Compatibility
-- **Tested & Verified On:** Samsung Galaxy A23 5G (`SM-A236E`, `INS` firmware — One UI 6.1 / Android 14)
-- **Compatible Hardware Variants:** Other unlockable `a23xq` (`SM6375`) models (`SM-A236B`, `SM-A236M`) share the same kernel and board revisions (`r00`–`r10`), though `vendor.img` is built from `SM-A236E (INS)` stock vendor. *(Locked-bootloader US `SM-A236U/U1/V` models are not supported.)*
