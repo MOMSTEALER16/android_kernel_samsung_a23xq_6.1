@@ -33,7 +33,7 @@ adb shell getprop ro.boot.lcdtype
 
 ### Prerequisites
 - Unlocked bootloader on **Samsung Galaxy A23 5G (`a23xq` / `SM-A236E`)** running **One UI 6.1 (Android 14)**.
-- **TWRP Recovery** installed (with dynamic/super partition support).
+- **TWRP Recovery** installed.
 - **Backup** your existing `boot`, `dtbo`, `vendor_boot`, and `vendor` partitions in TWRP before flashing.
 
 ### Step-by-Step Instructions
