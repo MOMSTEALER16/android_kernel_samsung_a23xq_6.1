@@ -19,7 +19,6 @@ Linux **6.1.145** kernel and out-of-tree Qualcomm/Motorola/Samsung module source
 
 Run this command via **ADB** (or in **TWRP** Terminal):
 
-```bash
 adb shell cat /sys/class/lcd/panel/lcd_type
 
 
